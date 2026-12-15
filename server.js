@@ -1,10 +1,69 @@
 const express = require("express");
+const path = require("path");
+const sqlite = require("node:sqlite");
 
 const app = express();
 
 app.use(express.json());
 
 const PORT = 3000;
+
+// ---------- Database ----------
+
+const db = new sqlite.DatabaseSync(path.join(__dirname, "app.db"));
+
+// SQLite ignores foreign keys unless you turn them on (for every connection).
+db.exec("PRAGMA foreign_keys = ON");
+
+// Each entry runs once, in order. Only add to the end, never edit an old one.
+// SQLite remembers how many have run in PRAGMA user_version.
+const MIGRATIONS = [
+  `CREATE TABLE users (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL,
+     email TEXT NOT NULL UNIQUE
+   );
+   CREATE TABLE notes (
+     id INTEGER PRIMARY KEY,
+     userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     title TEXT,
+     content TEXT
+   );
+   INSERT INTO users (name, email) VALUES ('Ari', 'ari@example.com');
+   INSERT INTO notes (userId, title, content) VALUES
+     (1, 'Learn Node.js', 'Understand the basics of Node.js'),
+     (1, 'Learn Express', 'Build APIs using Express');`,
+  // Later migration example:
+  // "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
+];
+
+const version = db.prepare("PRAGMA user_version").get().user_version;
+for (let i = version; i < MIGRATIONS.length; i++) {
+  db.exec("BEGIN");
+  db.exec(MIGRATIONS[i]);
+  db.exec("PRAGMA user_version = " + (i + 1));
+  db.exec("COMMIT");
+}
+
+// ---------- Helpers ----------
+
+// SQLite can't store undefined, so turn it into null.
+function orNull(value) {
+  if (value === undefined) {
+    return null;
+  }
+  return value;
+}
+
+// True if the error came from breaking a UNIQUE rule (a duplicate email).
+function isDuplicate(err) {
+  return err.message.includes("UNIQUE");
+}
+
+function userExists(id) {
+  const user = db.prepare("SELECT id FROM users WHERE id = ?").get(id);
+  return user !== undefined;
+}
 
 let users = [
   {
