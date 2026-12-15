@@ -8,37 +8,33 @@ Webmaster, IEEE CS Pulchowk STB Chapter (2026)
 
 ---
 
-## 1. Session flow (what we are doing today)
+## Learning outcomes
 
-Today the API stays the same. Only **how we store data** changes.
+By the end of Day 3, you should be able to:
 
-### Self-study branches (not covered extensively in the workshop)
-
-These two branches are provided for **optional self-study only**. We will not go through them in detail during the workshop — explore them later on your own:
-
-- **`day3/csv`** — storing data in CSV files. Notice how much manual work it needs: custom `parseCsv` / `escapeCsv`, quotes/commas/newlines, converting text back to numbers, manual uniqueness and foreign-key checks, and multiple file writes.
-- **`day3/json`** — saving the data objects in a JSON file and loading them back into memory when the server starts. This is separate from the in-memory version (`main`); compare it with both and see what is still manual (uniqueness, relations, cascading deletes, writes).
-
-### What we build in the workshop
-
-**Live build: `main` → `day3/simple-db`** — start from the in-memory Express server and slowly replace the arrays with SQLite step by step.
-
-```bash
-git fetch --all
-git checkout main              # starting point for the live build
-
-# Optional self-study later:
-# git checkout day3/csv
-# git checkout day3/json
-```
-
-> Stop the running server with `Ctrl + C` before switching branches so port `3000` is free.
+- Explain why in-memory arrays are not durable, and what SQLite adds: persistence, constraints, relations, and migrations.
+- Read and write basic SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) with `?` placeholders.
+- Move each Express route from array operations to `node:sqlite` without changing the API.
+- Inspect `app.db` with SQLite Viewer, add a migration, and avoid SQL injection.
 
 ---
 
-## 2. What changed since Day 2
+## One-slide recap: what Day 2 left us with
 
-Day 2 only had **notes** and no users at all. `main` adds a second resource, **users**, and links notes to users.
+- An Express server on `http://localhost:3000` using `express.json()` to parse JSON request bodies.
+- One resource only — **notes** (there were no users yet):
+  - `GET /notes`, `GET /notes/:id`
+  - `POST /notes`, `PATCH /notes/:id`, `DELETE /notes/:id`
+- Data lived in an in-memory `notes` array; ids came from `Date.now()`.
+- Everything disappeared when the server restarted, and there was no relation or validation between resources.
+
+Today the API stays the same. Only **how we store data** changes.
+
+---
+
+## What changed on `main` since Day 2
+
+`main` adds a second resource, **users**, and links notes to users.
 
 ### New routes added after Day 2
 
@@ -61,6 +57,27 @@ Existing Day 2 note routes were also updated:
 | `POST` | `/notes` | Requires `userId`; rejects with `400` if the user does not exist |
 | `PATCH` | `/notes/:id` | Can now change `userId`; validates that the new user exists |
 | `GET` / `DELETE` | `/notes/:id` | Unchanged paths; note objects now include `userId` |
+
+### Data model: users 1-to-many notes
+
+```text
+users                                      notes
++----+------+---------------------+       +----+--------+-------------------+----------------------------+
+| id | name | email (UNIQUE)      |       | id | userId | title             | content                    |
++----+------+---------------------+       +----+--------+-------------------+----------------------------+
+| 1  | Ari  | ari@example.com     |<------| 1  | 1      | Learn Node.js     | Understand the basics...   |
++----+------+---------------------+       | 2  | 1      | Learn Express     | Build APIs using Express   |
+  PRIMARY KEY                               +----+--------+-------------------+----------------------------+
+                                                    FOREIGN KEY -> users(id)
+                                                    ON DELETE CASCADE
+
+One user can have many notes. Each note belongs to exactly one user.
+```
+
+- **PRIMARY KEY** — uniquely identifies each row (`users.id`, `notes.id`).
+- **UNIQUE** — `users.email` cannot appear twice.
+- **FOREIGN KEY** — `notes.userId` must point to an existing `users.id`.
+- **ON DELETE CASCADE** — deleting a user automatically deletes that user's notes.
 
 ### Example data representation (JSON)
 
@@ -102,16 +119,21 @@ The routes and JSON responses stay the same for the rest of Day 3. We are only c
 
 ---
 
-## 3. Prepare the project
+## Setup
+
+### 1. Checkout and install
 
 ```bash
+git fetch --all
 git checkout main
 npm install
 node --version
 npm start
 ```
 
-### Install these 2 VS Code extensions
+Stop the server with `Ctrl + C` when you are ready to edit.
+
+### 2. Install these 2 VS Code extensions
 
 Please install both extensions before we start:
 
@@ -120,22 +142,112 @@ Please install both extensions before we start:
 2. **SQLite Viewer** — `qwtel.sqlite-viewer`
    - Lets you open and inspect `app.db` inside VS Code.
 
-You can install them from the VS Code Extensions panel by searching the extension IDs, or run:
+Install from the VS Code Extensions panel by searching the extension IDs, or run:
 
 ```bash
 code --install-extension yzhang.markdown-all-in-one
 code --install-extension qwtel.sqlite-viewer
 ```
 
-SQLite comes built into modern Node.js through `node:sqlite`. You need **Node.js 22.5 or newer** (Node 24+ is recommended; on some versions you may see an `ExperimentalWarning` — that is fine). No extra database package is needed.
+### 3. Node.js version
+
+SQLite comes built into modern Node.js through `node:sqlite`. Use **Node.js 22.13 or newer** (**Node 24 recommended**). `node:sqlite` was added in 22.5 behind `--experimental-sqlite`; it is only available without that flag starting in **22.13** (and 23.4). On older versions you will get `No such built-in module: node:sqlite`. You may still see an `ExperimentalWarning` — that is fine. No extra database package is needed.
+
+### 4. If port 3000 is already in use (`EADDRINUSE`)
+
+Stop the old server first (`Ctrl + C` in its terminal). If it is still running in the background:
+
+**Linux / macOS:**
+
+```bash
+lsof -i :3000
+kill -9 <PID>
+
+# Alternatively:
+# fuser -k 3000/tcp
+```
+
+**Windows (Command Prompt):**
+
+```cmd
+netstat -ano | findstr :3000
+taskkill /PID <PID> /F
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Get-NetTCPConnection -LocalPort 3000
+Stop-Process -Id <OwningProcess> -Force
+```
+
+If another app must keep port `3000`, change `const PORT = 3000;` in `server.js` to another port (for example `3001`) and update your `curl` URLs.
+
+### 5. A note on `curl` commands (Windows users)
+
+The `curl` examples in this guide use bash line continuation (`\`). On Windows:
+
+- In **PowerShell**, `curl` is an alias for `Invoke-WebRequest`, not real curl. Use `curl.exe` (included in Windows 10/11), Git Bash, or a GUI client such as **Postman** or the VS Code **Thunder Client** extension.
+- The repo also has shell-specific command sheets: `commands.posix.md`, `commands.win.md`, and `commands.win.ps.md`.
+
+### 6. How to follow along + checkpoint branches
+
+In the live session we will code **Steps 1–4, one read route (`GET /users`), one write route (`POST /users`), and the delete route (`DELETE /users/:id`)** together. Copy the remaining routes from the checkpoint branches — focus on understanding the pattern rather than typing every line.
+
+If you fall behind, switch to a checkpoint branch (stop the server before switching):
+
+```bash
+git fetch --all
+git checkout day3/step-4    # after Step 4: database open, migration, helpers
+git checkout day3/step-7    # after Step 7: POST /users done
+git checkout day3/step-10   # after Step 10: all routes migrated
+```
+
+Or view the finished result with `git checkout day3/simple-db`.
+
+> `day3/csv` and `day3/json` are optional **self-study** branches — see Appendix A. They are not covered extensively in the workshop.
 
 ---
 
-## 4. Step-by-step migration: `main` → `day3/simple-db`
+## SQL in 10 minutes
 
-Open `server.js` and follow along. Run the server after each few steps to check that nothing broke.
+Think of a SQL database like a spreadsheet:
 
-### Step 1 — Add SQLite imports and remove the arrays
+- A **table** is a sheet (like `users` or `notes`).
+- A **row** is one record — the same thing as one JavaScript object in our arrays.
+- A **column** is a field with a name and type (`id`, `name`, `email`).
+
+Every array operation we used on `main` has a SQL equivalent:
+
+| JavaScript array operation | SQL |
+| --- | --- |
+| `users` | `SELECT * FROM users` |
+| `users.find(u => u.id === id)` | `SELECT * FROM users WHERE id = ?` |
+| `users.push(newUser)` | `INSERT INTO users (name, email) VALUES (?, ?)` |
+| `user.name = req.body.name` | `UPDATE users SET name = ? WHERE id = ?` |
+| `users.splice(index, 1)` | `DELETE FROM users WHERE id = ?` |
+
+In Node, we run SQL with `db.prepare(sql)` and then:
+
+- `.all(...)` → array of rows (like `filter`)
+- `.get(...)` → one row or `undefined` (like `find`)
+- `.run(...)` → executes `INSERT` / `UPDATE` / `DELETE`, returns `{ changes, lastInsertRowid }`
+
+**Three SQLite ideas to remember:**
+
+- **`PRAGMA`** is a SQLite-specific command used to read or change database settings/state (for example `PRAGMA foreign_keys = ON` and `PRAGMA user_version`).
+- **A transaction** is all-or-nothing: either every statement inside `BEGIN` … `COMMIT` succeeds, or the whole change is rolled back; that is why migrations are wrapped in a transaction.
+- **The queries here are synchronous** because `DatabaseSync` is synchronous and simple for a workshop server; real databases like PostgreSQL are asynchronous, so `await` is coming in later days.
+
+> `?` is a placeholder. We pass values separately to `.run()`, `.get()`, and `.all()`, which protects us from SQL injection. Never build SQL by concatenating user input — we will demo why in the SQL injection section below.
+
+---
+
+## Step-by-step migration: `main` → `day3/simple-db`
+
+Open `server.js` and follow along. The routes we have not replaced yet still use the old arrays, so the server keeps working after every single step. Replace one route, test it, then move to the next. While some routes read SQLite and others still read arrays, the two stores can briefly disagree — that is expected until every route is migrated in Step 10.
+
+### Step 1 — Add SQLite imports (keep the arrays for now)
 
 **Before (`main`):**
 
@@ -180,6 +292,25 @@ const app = express();
 app.use(express.json());
 
 const PORT = 3000;
+
+let users = [
+  { id: 1, name: "Ari", email: "ari@example.com" }
+];
+
+let notes = [
+  {
+    id: 1,
+    userId: 1,
+    title: "Learn Node.js",
+    content: "Understand the basics of Node.js"
+  },
+  {
+    id: 2,
+    userId: 1,
+    title: "Learn Express",
+    content: "Build APIs using Express"
+  }
+];
 ```
 
 **Why:**
@@ -187,7 +318,7 @@ const PORT = 3000;
 - `path` lets us build a reliable path to the database file.
 - `node:sqlite` is Node's built-in SQLite module.
 - `express` and `express.json()` stay the same — the JSON body middleware keeps parsing request bodies into `req.body`.
-- We delete both arrays. SQLite will hold the data instead.
+- We **keep both arrays for now** so every route keeps working while we migrate one route at a time. We delete them in Step 11 after all routes use SQLite.
 
 ---
 
@@ -268,7 +399,7 @@ for (let i = version; i < MIGRATIONS.length; i++) {
 - The first time the server starts, `PRAGMA user_version` is `0`, so migration `0` runs and the version becomes `1`.
 - On the next restart, the version is already `1`, so the schema is not recreated and seed data is not inserted twice.
 - The transaction (`BEGIN` … `COMMIT`) makes sure a failed migration is rolled back.
-- **Never edit an already-run migration.** To change the schema later, append a new string to `MIGRATIONS` (see Section 6).
+- **Never edit an already-run migration.** To change the schema later, append a new string to `MIGRATIONS` (see the exercise below).
 
 ---
 
@@ -350,6 +481,54 @@ app.get("/users/:id", (req, res) => {
 - `.all()` returns an array of all matching rows.
 - `.get()` returns one row, or `undefined` if nothing matched. Our existing `if (!user)` 404 check still works.
 - `req.params.id` is a string, so we keep `Number(...)`.
+
+---
+
+### Live demo — SQL injection (5 min)
+
+Before moving on, let's see why `?` matters. Temporarily add this route **above** `app.get("/users/:id", ...)`:
+
+```js
+// VULNERABLE ON PURPOSE — DO NOT KEEP THIS CODE
+app.get("/users/search", (req, res) => {
+  const q = req.query.q;
+  const sql = `SELECT * FROM users WHERE email = '${q}'`;
+  res.json(db.prepare(sql).all());
+});
+```
+
+Try a normal request:
+
+```bash
+curl "http://localhost:3000/users/search?q=ari@example.com"
+```
+
+Now send the classic payload `' OR 1=1 --` (URL-encoded):
+
+```bash
+curl "http://localhost:3000/users/search?q=%27%20OR%201%3D1%20--"
+```
+
+The query becomes:
+
+```sql
+SELECT * FROM users WHERE email = '' OR 1=1 --'
+```
+
+`1=1` is always true, and `--` comments out the trailing quote — so SQLite returns **every user**. That is SQL injection.
+
+Fix it by using a placeholder so the input is treated as data, not SQL:
+
+```js
+// FIXED VERSION
+app.get("/users/search", (req, res) => {
+  const q = req.query.q;
+  const sql = "SELECT * FROM users WHERE email = ?";
+  res.json(db.prepare(sql).all(q));
+});
+```
+
+Now the same payload simply searches for a literal email string and returns `[]`. Delete the temporary `/users/search` route after the demo.
 
 ---
 
@@ -789,7 +968,15 @@ app.listen(PORT, () => {
 
 ---
 
-## 5. Run and verify
+### Step 11 — Delete the old arrays
+
+Every route now talks to SQLite. Delete the initial `let users = [...]` and `let notes = [...]` blocks from the top of `server.js`. The migration seed inserts that same starter data into `app.db`.
+
+If you try to restart with the arrays still around, nothing breaks — they are simply unused. Removing them keeps the final code clean and makes it obvious that SQLite is the only source of truth.
+
+---
+
+## Run and verify
 
 ```bash
 npm start
@@ -829,34 +1016,162 @@ curl -i "http://localhost:3000/notes"
 - [ ] Missing user / note returns `404`.
 - [ ] Deleting a user also removes their notes.
 - [ ] Restarting the server keeps newly created users and notes (this is the big difference from `main`).
-- [ ] `PRAGMA user_version` is `1` for a fresh database.
+- [ ] `PRAGMA user_version` is `1` for a fresh database. SQLite Viewer may not show this PRAGMA clearly, so run:
+
+```bash
+node -e "const s=require('node:sqlite');console.log(new s.DatabaseSync('app.db').prepare('PRAGMA user_version').get())"
+```
+
+Expected output:
+
+```text
+{ user_version: 1 }
+```
 
 To reset the demo database, stop the server and delete `app.db` (and `app.db-*` files if any). It will be recreated on the next start.
 
 ---
 
-## 6. Bonus: changing the schema later with a migration
+## See persistence in SQLite Viewer
 
-Suppose we want to add a `pinned` column to notes. **Do not edit the first migration** — databases that already ran it would never see the change. Append a new migration instead:
+This is the fastest way to see that the database is real:
+
+1. Start the server once so `app.db` exists in the project folder.
+2. In VS Code's file explorer, click `app.db`. The **SQLite Viewer** extension opens it and shows the `users` and `notes` tables. Click a table to see the seed rows (`Ari`, `Learn Node.js`, `Learn Express`).
+3. Create a new note through the API:
+
+```bash
+curl -i -X POST "http://localhost:3000/notes" -H "Content-Type: application/json" \
+  -d "{\"userId\":1,\"title\":\"Viewer test\",\"content\":\"I am inside app.db\"}"
+```
+
+4. Refresh/reopen the `notes` table in SQLite Viewer — the new `Viewer test` row is there.
+5. Stop the server, start it again with `npm start`, and refresh the viewer — the row is still there. On `main`, it would have vanished on restart.
+
+> SQLite Viewer is great for tables and rows. For SQLite metadata like `PRAGMA user_version`, use the `node -e` command in the checklist above.
+
+---
+
+## Known limitations
+
+> **This is a teaching server, not production-ready.**
+>
+> - **No email format validation:** `"not-an-email"` is accepted as long as it is non-empty and unique.
+> - **No `title` / `content` validation:** notes can be created with missing or empty fields.
+> - **`PATCH` cannot set a field to `null`:** `COALESCE(?, column)` keeps the old value when the request sends `undefined` or `null`.
+>
+> These are intentional gaps to keep the migration focused — and they are good things to fix in later days.
+
+---
+
+## Hands-on exercise
+
+Try these yourself before looking at the solution.
+
+### Task 1 — Add a `pinned` column with a migration
+
+Add a `pinned` column to `notes`:
+
+- SQLite type `INTEGER`, `NOT NULL`, default `0`
+- Append a **new** migration; do not edit the first one
+- Restart the server and verify `PRAGMA user_version` becomes `2` and existing notes have `pinned = 0` in SQLite Viewer
+
+### Task 2 — Add `GET /notes?search=...` using `LIKE`
+
+Update `GET /notes` so it supports a `search` query parameter:
+
+- `GET /notes?search=node` returns notes whose `title` or `content` contains `node` (case-insensitive for ASCII)
+- It must still work together with `GET /notes?userId=1`
+- Use `?` placeholders — never put `search` directly into the SQL string
+
+Test:
+
+```bash
+curl "http://localhost:3000/notes?search=node"
+curl "http://localhost:3000/notes?userId=1&search=express"
+```
+
+<details>
+<summary>Show one possible solution (try it first!)</summary>
+
+Append the migration:
 
 ```js
 const MIGRATIONS = [
-  `-- first migration stays exactly the same --`,
+  // ...first migration unchanged...
   `ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;`,
 ];
 ```
 
-On the next start:
+Update the notes list route:
 
-- an existing database has `user_version = 1`, so only the new second migration runs and the version becomes `2`
-- existing notes get `pinned = 0` because of the default
-- a fresh database runs both migrations in order
+```js
+app.get("/notes", (req, res) => {
+  const conditions = [];
+  const params = [];
 
-This is how real projects evolve a database without losing data.
+  if (req.query.userId !== undefined) {
+    conditions.push("userId = ?");
+    params.push(Number(req.query.userId));
+  }
+
+  if (req.query.search !== undefined) {
+    conditions.push("(title LIKE ? OR content LIKE ?)");
+    const pattern = `%${req.query.search}%`;
+    params.push(pattern, pattern);
+  }
+
+  const where = conditions.length ? " WHERE " + conditions.join(" AND ") : "";
+  const notes = db.prepare("SELECT * FROM notes" + where).all(...params);
+  res.json(notes);
+});
+```
+
+</details>
 
 ---
 
-## 7. Quick comparison
+## Common pitfalls
+
+- **`node:sqlite` not found:** Node is too old. Upgrade to **Node 22.13+** (24+ recommended).
+- **`req.body` is `undefined`:** forgot `app.use(express.json())`.
+- **Cascade delete does nothing:** forgot `PRAGMA foreign_keys = ON`, or forgot `ON DELETE CASCADE` in the schema.
+- **`undefined` binding error:** forgot `orNull(...)` on optional body fields.
+- **Old schema still showing up:** `app.db` already exists with the old migration state. Delete `app.db` to restart from scratch (or write a new migration).
+- **Two servers on port 3000:** stop the previous process / previous branch server with `Ctrl + C` (see Setup for `EADDRINUSE`).
+- **IDs in responses are now small integers** instead of `Date.now()` timestamps. Routes are otherwise unchanged.
+
+---
+
+## Key takeaways
+
+- The HTTP API did not change. Storage is an implementation detail behind the routes.
+- SQLite moves uniqueness, relations, and cascades into the database, where they are enforced consistently.
+- Migrations let us change the schema safely without losing existing data.
+- Always use `?` placeholders — never concatenate user input into SQL.
+
+---
+
+## Appendix A — Self-study branches
+
+These two branches are provided for **optional self-study only**. They are separate approaches and are not covered extensively in the workshop:
+
+- **`day3/csv`** — stores data in CSV files. See how much manual work it needs: custom `parseCsv` / `escapeCsv`, quotes/commas/newlines, converting text back to numbers, manual uniqueness and foreign-key checks, and multiple file writes.
+- **`day3/json`** — saves the data objects into a JSON file and loads them back into memory when the server starts. This is separate from the in-memory version (`main`); compare what is still manual: uniqueness, relations, cascading deletes, and file writes.
+
+```bash
+# Only after the workshop, for self-study:
+git checkout day3/csv
+git checkout day3/json
+
+# Starting point and finished result of today's session:
+git checkout main
+git checkout day3/simple-db
+```
+
+---
+
+## Appendix B — Quick comparison
 
 | Concern | In-memory (`main`) | JSON file (`day3/json`, self-study) | CSV (`day3/csv`, self-study) | SQLite (`day3/simple-db`) |
 | --- | --- | --- | --- | --- |
@@ -867,51 +1182,4 @@ This is how real projects evolve a database without losing data.
 | Delete user's notes | Manual filter | Manual update + rewrite JSON file | Second file write, not atomic | `ON DELETE CASCADE` |
 | IDs | `Date.now()` | `Date.now()` | `Date.now()` | `INTEGER PRIMARY KEY` via `lastInsertRowid` |
 | Schema changes | Edit JS objects | Edit object shape and JSON data | Edit helpers/columns by hand | Versioned migrations |
-| Setup | None | `fs` | `fs` | `node:sqlite` (built in, Node 22.5+) |
-
----
-
-## 8. Common pitfalls to mention
-
-- **`node:sqlite` not found:** Node is too old. Upgrade to Node 22.5+ (24+ recommended).
-- **`req.body` is `undefined`:** forgot `app.use(express.json())`.
-- **Cascade delete does nothing:** forgot `PRAGMA foreign_keys = ON`, or forgot `ON DELETE CASCADE` in the schema.
-- **`undefined` binding error:** forgot `orNull(...)` on optional body fields.
-- **Old schema still showing up:** `app.db` already exists with the old migration state. Delete `app.db` to restart from scratch (or write a new migration).
-- **Two servers on port 3000:** stop the previous process / previous branch server with `Ctrl + C`.
-- **IDs in responses are now small integers** instead of `Date.now()` timestamps. Routes are otherwise unchanged.
-
----
-
-## 9. Presenter notes (pacing for ~60–90 minutes)
-
-| Time | Segment |
-| --- | --- |
-| 0–5 min | Intro + goal: same API, better storage; why arrays are not enough |
-| 5–10 min | Briefly mention `day3/csv` and `day3/json` as self-study branches (do not go deep) |
-| 10–20 min | Start from `main`: Steps 1–4 (connection, foreign keys, migration, helpers) |
-| 20–45 min | Steps 5–9 (Users CRUD) — run curl after each route |
-| 45–65 min | Step 10–11 (Notes CRUD + verification checklist) |
-| 65–80 min | Show `day3/simple-db`, explain migrations bonus, recap comparison table |
-
-### Branch checkout demo
-
-```bash
-# 1. Live coding from main
-git checkout main
-# ...follow Sections 3–5 in your own branch or directly in the working tree...
-
-# 2. Compare with the finished branch
-git checkout day3/simple-db
-
-# Optional self-study after the workshop (not covered extensively):
-# git checkout day3/csv
-# git checkout day3/json
-```
-
-### Final talking points
-
-- The HTTP API did not change. Storage is an implementation detail behind the routes.
-- SQLite moves uniqueness, relations, and cascades into the database, where they are enforced consistently.
-- Migrations let us change the schema safely without losing existing data.
-- CSV is a file format, not a database; JSON is convenient but still manual and non-relational.
+| Setup | None | `fs` | `fs` | `node:sqlite` (built in, Node 22.13+) |
