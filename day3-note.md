@@ -1148,6 +1148,35 @@ app.get("/notes", (req, res) => {
 
 ---
 
+## Further reading & resources
+
+**Today's core tools**
+
+- [Node.js `node:sqlite` documentation](https://nodejs.org/api/sqlite.html) — `DatabaseSync`, `prepare`, `get`, `all`, `run`, binding parameters
+- [SQLite official documentation](https://www.sqlite.org/docs.html) — official reference for SQL syntax and features
+- [SQLBolt](https://sqlbolt.com/) — short interactive SQL lessons
+- [SQLite Tutorial](https://www.sqlitetutorial.net/) — practical SQLite examples (tables, queries, constraints)
+- [Express routing guide](https://expressjs.com/en/guide/routing.html) — route parameters, query strings, handlers
+- [MDN HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status) — `200`, `201`, `400`, `404`, `409`
+
+**Going deeper on today's topics**
+
+- [SQLite foreign keys](https://www.sqlite.org/foreignkeys.html) — `REFERENCES`, `ON DELETE CASCADE`, and why `PRAGMA foreign_keys = ON` matters
+- [SQLite PRAGMA statements](https://www.sqlite.org/pragma.html) — `foreign_keys`, `user_version`, and other settings
+- [SQLite transactions](https://www.sqlite.org/lang_transaction.html) — `BEGIN`, `COMMIT`, `ROLLBACK`
+- [SQLite `ALTER TABLE`](https://www.sqlite.org/lang_altertable.html) — changing schema safely with migrations
+- [SQLite `LIKE` operator](https://www.sqlite.org/lang_expr.html#the_like_glob_regexp_match_and_extract_operators) — pattern matching for the search exercise
+- [OWASP SQL Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) — why parameterized queries matter
+- [Node.js downloads](https://nodejs.org/en/download) — get Node 24 LTS if you need to upgrade
+
+**Workshop tools and extensions**
+
+- [Markdown All in One](https://marketplace.visualstudio.com/items?itemName=yzhang.markdown-all-in-one)
+- [SQLite Viewer](https://marketplace.visualstudio.com/items?itemName=qwtel.sqlite-viewer)
+- [Thunder Client](https://marketplace.visualstudio.com/items?itemName=rangav.vscode-thunder-client) / [Postman](https://www.postman.com/downloads/) — GUI alternatives to `curl`
+
+---
+
 ## Appendix A — Self-study branches
 
 These two branches are provided for **optional self-study only**. They are separate approaches and are not covered extensively in the workshop:
