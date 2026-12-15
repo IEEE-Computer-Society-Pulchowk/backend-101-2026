@@ -20,7 +20,7 @@
   },
   "license": "MIT",
   "author": "IEEE Computer Society Pulchowk Student Branch Chapter",
-  "type": "module",
+  "type": "commonjs",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
