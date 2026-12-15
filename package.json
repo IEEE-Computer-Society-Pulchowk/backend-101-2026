@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "description": "A hands-on workshop introducing backend development with Node.js, Express.js, REST APIs, and SQLite. Learn to build functional backend APIs, manage data, and integrate your backend with a frontend.",
   "keywords": [
-    "Workshop", "Backend Development", "Node.js", "Express.js", "REST APIs", "SQLite"
+    "Workshop",
+    "Backend Development",
+    "Node.js",
+    "Express.js",
+    "REST APIs",
+    "SQLite"
   ],
   "homepage": "https://ieeecs.pcampus.edu.np/events/backend-101",
   "bugs": {
@@ -18,9 +23,11 @@
   "type": "expressjs",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "nodemon": "^3.1.14"
   }
 }
