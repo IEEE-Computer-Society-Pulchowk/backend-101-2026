@@ -163,7 +163,7 @@ Stop the old server first (`Ctrl + C` in its terminal). If it is still running i
 lsof -i :3000
 kill -9 <PID>
 
-# Alternatively:
+# Linux-only alternative:
 # fuser -k 3000/tcp
 ```
 
@@ -188,7 +188,7 @@ If another app must keep port `3000`, change `const PORT = 3000;` in `server.js`
 The `curl` examples in this guide use bash line continuation (`\`). On Windows:
 
 - In **PowerShell**, `curl` is an alias for `Invoke-WebRequest`, not real curl. Use `curl.exe` (included in Windows 10/11), Git Bash, or a GUI client such as **Postman** or the VS Code **Thunder Client** extension.
-- The repo also has shell-specific command sheets: `commands.posix.md`, `commands.win.md`, and `commands.win.ps.md`.
+- `\` line continuation does not work in `cmd.exe` or PowerShell. Put those commands on one line, or copy ready-made single-line commands from the repo's shell-specific sheets: `commands.posix.md` (bash/zsh), `commands.win.md` (Command Prompt / `curl.exe`), and `commands.win.ps.md` (PowerShell).
 
 ### 6. How to follow along + checkpoint branches
 
@@ -1022,11 +1022,7 @@ curl -i "http://localhost:3000/notes"
 node -e "const s=require('node:sqlite');console.log(new s.DatabaseSync('app.db').prepare('PRAGMA user_version').get())"
 ```
 
-Expected output:
-
-```text
-{ user_version: 1 }
-```
+Expected result: `user_version` is `1` (console formatting may differ slightly, for example `{ user_version: 1 }` or `[Object: null prototype] { user_version: 1 }`).
 
 To reset the demo database, stop the server and delete `app.db` (and `app.db-*` files if any). It will be recreated on the next start.
 
