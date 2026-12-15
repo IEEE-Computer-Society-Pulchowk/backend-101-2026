@@ -1,8 +1,8 @@
-import express, { json } from "express";
+const express = require("express");
 
 const app = express();
 
-app.use(json());
+app.use(express.json());
 
 const PORT = 3000;
 
