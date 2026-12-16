@@ -3,44 +3,12 @@ const app = express();
 
 app.use(express.json());
 
+// Import the noteRoutes module and use it for routes starting with /notes
+const noteRoutes = require("./routes/noteRoutes");
+app.use("/notes", noteRoutes);
+
+
 const PORT = 3000;
-
-// Move this database import and initialization block to models/database.js.
-const path = require("path");
-const sqlite = require("node:sqlite");
-
-const db = new sqlite.DatabaseSync(path.join(__dirname, "app.db"));
-
-db.exec("PRAGMA foreign_keys = ON");
-
-const MIGRATIONS = [
-  `CREATE TABLE users (
-     id INTEGER PRIMARY KEY,
-     name TEXT NOT NULL,
-     email TEXT NOT NULL UNIQUE
-   );
-   CREATE TABLE notes (
-     id INTEGER PRIMARY KEY,
-     userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-     title TEXT,
-     content TEXT
-   );
-   INSERT INTO users (name, email) VALUES ('Ari', 'ari@example.com');
-   INSERT INTO notes (userId, title, content) VALUES
-     (1, 'Learn Node.js', 'Understand the basics of Node.js'),
-     (1, 'Learn Express', 'Build APIs using Express');`,
-];
-
-const version = db.prepare("PRAGMA user_version").get().user_version;
-
-for (let i = version; i < MIGRATIONS.length; i++) {
-  db.exec("BEGIN");
-  db.exec(MIGRATIONS[i]);
-  db.exec("PRAGMA user_version = " + (i + 1));
-  db.exec("COMMIT");
-}
-
-// End section to move to models/database.js.
 
 
 
@@ -135,15 +103,6 @@ app.delete("/users/:id", (req, res) => {
   res.json({ message: "User and their notes deleted successfully" });
 });
 
-app.get("/notes", (req, res) => {
-  if (req.query.userId !== undefined) {
-    const userId = Number(req.query.userId);
-    const notes = db.prepare("SELECT * FROM notes WHERE userId = ?").all(userId);
-    return res.json(notes);
-  }
-  const allNotes = db.prepare("SELECT * FROM notes").all();
-  res.json(allNotes);
-});
 
 app.get("/notes/:id", (req, res) => {
   const id = Number(req.params.id);
@@ -154,25 +113,6 @@ app.get("/notes/:id", (req, res) => {
   res.json(note);
 });
 
-app.post("/notes", (req, res) => {
-  const userId = Number(req.body.userId);
-  const title = orNull(req.body.title);
-  const content = orNull(req.body.content);
-
-  if (!userExists(userId)) {
-    return res.status(400).json({ message: "userId does not match any user" });
-  }
-
-  const result = db
-    .prepare("INSERT INTO notes (userId, title, content) VALUES (?, ?, ?)")
-    .run(userId, title, content);
-  res.status(201).json({
-    id: result.lastInsertRowid,
-    userId: userId,
-    title: title,
-    content: content
-  });
-});
 
 app.patch("/notes/:id", (req, res) => {
   const id = Number(req.params.id);
