@@ -1,82 +1,124 @@
-# Day 4: Divide the Project into Components
+# Day 4 — Backend Architecture and Authentication
 
-## Step 1: Move the database setup into `models/database.js`
+**Backend 101 · 2026 · IEEE Computer Society Pulchowk Student Branch Chapter**
 
-Create a new file named `models/database.js`.
+**Presenter: **Prabesh Bastola.  
+4th Year Computer Engineering, IOE Pulchowk Campus.  
 
-Move the database-related code from `server.js` into this file:
 
-- Import `path`
-- Import `node:sqlite`
-- Create the `app.db` database connection
-- Enable foreign key constraints
-- Store the migration SQL
-- Run pending migrations
 
-The section in `server.js` is currently marked with:
+---
 
-```js
-// Move this database import and initialization block to models/database.js.
+## Learning outcomes
+
+By the end of Day 4, you should be able to:
+
+- Explain how routes, controllers, and models divide responsibilities.
+- Move SQL operations out of route handlers and into model functions.
+- Use middleware for request logging, error handling, and authentication.
+- Hash passwords and issue short-lived JWTs after login.
+- Restrict note operations to the user identified by a verified token.
+
+---
+
+## One-slide recap: what Day 3 left us with
+
+- An Express server with routes for users and notes.
+- SQLite persistence, schema migrations, and foreign-key relationships.
+- At the start of this lesson, route handlers still mix HTTP handling and database queries in `server.js`.
+
+Today we keep the API behavior while separating responsibilities, then add middleware and authentication.
+
+## What changes today
+
+| Component | Responsibility |
+| --- | --- |
+| `routes/` | Match an HTTP method and path to a controller |
+| `controllers/` | Validate request data and create HTTP responses |
+| `models/` | Run database queries and return their results |
+| `middleware/` | Handle cross-cutting request behavior such as logging and authentication |
+
+The request flow becomes:
+
+```text
+HTTP request → route → middleware → controller → model → SQLite
 ```
 
-and ends with:
+The protected endpoints introduced today are:
 
-```js
-// End section to move to models/database.js.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/auth/login` | Verify credentials and return a JWT |
+| `GET` | `/users/:id/notes` | List notes for the authenticated user |
+| `GET` / `POST` | `/notes` | List or create notes for the authenticated user |
+| `GET` / `PATCH` / `DELETE` | `/notes/:id` | Read or change one of the authenticated user's notes |
+
+## Setup
+
+Use Node.js 22.13 or newer for the built-in `node:sqlite` module. From the project directory, install the dependencies and check your Node version:
+
+```bash
+# Confirm the runtime and install project dependencies.
+node --version
+npm install
 ```
 
-In `models/database.js`, export the database connection:
+Stop the server with `Ctrl + C` before editing or restarting it.
+
+## Step-by-step: backend architecture and authentication
+
+### Step 1 — Move the database setup into `models/database.js`
+
+Create `models/database.js` and move the database setup from `server.js` into it:
+
+- Import `path` and `node:sqlite`.
+- Open the `app.db` database connection.
+- Enable foreign-key constraints.
+- Store the migration SQL and run pending migrations.
+
+Export the database connection:
 
 ```js
 module.exports = db;
 ```
 
-After moving the code, import the database connection into `server.js`:
+Import it from `server.js` and from any model that needs database access:
 
 ```js
 const db = require("./models/database");
 ```
 
-## Step 2: Create `models/noteModels.js`
+### Step 2 — Create `models/noteModels.js`
 
-Create a new file named `models/noteModels.js`.
-
-Import the database connection at the top of the file:
+Create `models/noteModels.js` and import the connection:
 
 ```js
 const db = require("./database");
 ```
 
-Move all note-related SQL operations from `server.js` into functions in `noteModels.js`. Each function should contain one database operation.
+Move each note-related SQL operation out of `server.js` and into a model function. The model should only interact with SQLite; keep HTTP validation, status codes, and `res.json()` calls in the controller.
 
-Create a model object that groups the note functions:
+Group the functions in one model object:
 
 ```js
+// Group note-related database operations in one model.
 const noteModels = {
-  findAll(userId) {
-  },
-
-  findById(id) {
-  },
-
-  create(userId, title, content) {
-  },
-
-  update(id, userId, title, content) {
-  },
-
-  delete(id) {
-  },
+  findAll(userId) {},
+  findById(id) {},
+  create(userId, title, content) {},
+  update(id, userId, title, content) {},
+  delete(id) {},
 };
 ```
 
-Export the model at the end of the file:
+Export the model:
 
 ```js
+// Make the model available to controllers.
 module.exports = noteModels;
 ```
 
-### `findAll(userId)`
+#### `findAll(userId)`
 
 Move the logic for `GET /notes` here.
 
@@ -92,7 +134,7 @@ Move the logic for `GET /notes` here.
   db.prepare("SELECT * FROM notes").all()
   ```
 
-### `findById(id)`
+#### `findById(id)`
 
 Move the logic for `GET /notes/:id` here:
 
@@ -100,7 +142,7 @@ Move the logic for `GET /notes/:id` here:
 db.prepare("SELECT * FROM notes WHERE id = ?").get(id)
 ```
 
-### `create(userId, title, content)`
+#### `create(userId, title, content)`
 
 Move the logic for `POST /notes` here:
 
@@ -110,7 +152,7 @@ db
   .run(userId, title, content)
 ```
 
-### `update(id, userId, title, content)`
+#### `update(id, userId, title, content)`
 
 Move the logic for `PATCH /notes/:id` here:
 
@@ -122,7 +164,7 @@ db
 
 The model should only interact with SQLite. Keep HTTP validation, status codes, and `res.json()` calls in `server.js` for now.
 
-### `delete(id)`
+#### `delete(id)`
 
 Move the logic for `DELETE /notes/:id` here:
 
@@ -138,7 +180,8 @@ After creating `noteModels.js`, replace the note SQL in `server.js` with calls t
 - `noteModels.update(id, userId, title, content)`
 - `noteModels.delete(id)`
 
-### After(noteModels.js)
+#### Example completed model
+
 ```js
 const db = require("./database");
 
@@ -183,9 +226,9 @@ module.exports = noteModel;
 ```
 
 
-## Step 3: Add a route and controller for `GET /notes`
+### Step 3 — Add a route and controller for `GET /notes`
 
-### Create the note route
+#### Create the note route
 
 Create a new file named `routes/noteRoutes.js`.
 
@@ -218,7 +261,7 @@ Export the router:
 module.exports = router;
 ```
 
-### Create the note controller
+#### Create the note controller
 
 Create a new file named `controllers/noteController.js`.
 
@@ -263,7 +306,7 @@ module.exports = {
 };
 ```
 
-### Use the route in `server.js`
+#### Use the route in `server.js`
 
 Remove the existing `app.get("/notes", ...)` route from `server.js`.
 The section is marked in `server.js` with the `Move this GET /notes route` and
@@ -285,7 +328,7 @@ The `GET /notes` request now moves through these components:
 3. `models/noteModels.js` retrieves the notes from SQLite
 4. The controller sends the result as JSON
 
-### Test the note APIs
+#### Test the note APIs
 
 Start the server:
 
@@ -319,7 +362,7 @@ curl -X POST http://localhost:3000/notes \
   -d '{"userId":1,"title":"Study REST APIs","content":"Test GET and POST requests"}'
 ```
 
-## Step 4: Add basic middleware to the notes project
+### Step 4 — Add basic middleware to the notes project
 
 Middleware is a function that runs while a request is moving through Express. It can inspect or change the request, send a response, or pass control to the next middleware or route by calling `next()`.
 
@@ -376,7 +419,7 @@ Open `requests.log` in the project root. It should contain a line similar to:
 
 Try a `POST` request as well and confirm that a `POST /notes` line is added. Each request is appended on a new line. If writing the log fails, the middleware passes the error to Express with `next(err)`; otherwise, it calls `next()` so the request can continue to the route.
 
-## Step 5: Add basic error handling
+### Step 5 — Add basic error handling
 
 Add a not-found handler and an error-handling middleware to `server.js`. The not-found handler responds when no route matches. The error handler catches errors passed to Express, logs their details in the server terminal, and sends a safe response to the client.
 
@@ -423,11 +466,11 @@ It should return HTTP `404` and:
 
 For an unexpected server error, the terminal shows the error details while the client receives a generic HTTP `500` response. Do not send internal error details or stack traces to API clients.
 
-## Step 6: Add JWT authentication
+### Step 6 — Add JWT authentication
 
 JWT authentication lets a user log in once and send a signed token with later requests. The server verifies the token before allowing access to protected routes.
 
-### 1. Install the packages
+#### Install the packages
 
 From the project directory, install packages for password hashing, JWTs, and loading environment variables:
 
@@ -436,7 +479,7 @@ From the project directory, install packages for password hashing, JWTs, and loa
 npm install bcryptjs jsonwebtoken dotenv
 ```
 
-### 2. Configure a secret
+#### Configure a secret
 
 Generate a random secret:
 
@@ -468,7 +511,7 @@ if (!process.env.JWT_SECRET) {
 }
 ```
 
-### 3. Add a password hash column
+#### Add a password hash column
 
 Do not store users' plain-text passwords. Add a nullable `passwordHash` column to the `users` table using a new database migration. Append a migration; do not edit a migration that may already have run:
 
@@ -502,7 +545,7 @@ const MIGRATIONS = [
 ];
 ```
 
-### 4. Hash passwords when registering
+#### Hash passwords when registering
 
 First add this on top of ```server.js```.
 ```js
@@ -527,12 +570,14 @@ app.post("/users", async (req, res) => {
   const name = req.body.name;
   const email = req.body.email;
   const password = req.body.password;
-  const passwordHash = await bcrypt.hash(password, 12);
 
-  if (!name || !email) {
-    return res.status(400).json({ message: "name and email are required" });
+  if (!name || !email || !password) {
+    return res.status(400).json({
+      message: "name, email and password are required",
+    });
   }
 
+  const passwordHash = await bcrypt.hash(password, 12);
   try {
     const result = db
       .prepare("INSERT INTO users (name, email, passwordHash) VALUES (?, ?, ?)")
@@ -547,7 +592,7 @@ app.post("/users", async (req, res) => {
 });
 ```
 
-### 5. Add a login endpoint
+#### Add a login endpoint
 
 Create `POST /auth/login`. It should:
 
@@ -576,16 +621,14 @@ app.post("/auth/login", async (req, res) => {
     { sub: String(user.id) },
     process.env.JWT_SECRET,
     { expiresIn: "1h" }
-);
-
-res.json({ token });
-
+  );
+  res.json({ token });
 });
 ```
 
 The `sub` claim identifies the user. Do not put a password or password hash in the token.
 
-### 6. Create authentication middleware
+#### Create authentication middleware
 
 Create `middleware/requireAuth.js`. Read the token from the `Authorization: Bearer <token>` header and verify it with the same secret used to sign it:
 
@@ -619,7 +662,7 @@ function requireAuth(req, res, next) {
 module.exports = requireAuth;
 ```
 
-### 7. Protect notes and scope them to the logged-in user
+#### Protect notes and scope them to the logged-in user
 
 Add this on the top of server.js
 ```js
@@ -635,7 +678,9 @@ app.use("/notes", requireAuth, noteRoutes);
 
 Authentication alone is not enough: every note query must also be restricted to the authenticated user. Use `req.userId` in the controller and model rather than trusting a `userId` supplied in a query string or request body. For example, create a note for `req.userId`, and query a note by both its ID and `req.userId`. This prevents one logged-in user from reading or changing another user's notes.
 
-### 8. Test login and a protected request
+Update the note model so `findAll`, `findById`, `update`, and `delete` all receive the authenticated user ID and include it in their SQL conditions. The create function should take its `userId` from `req.userId`, not from the request body.
+
+#### Test login and a protected request
 
 Create a user with name , email and password:
 ```bash
@@ -663,3 +708,71 @@ curl http://localhost:3000/notes \
 ```
 
 Without a token, the protected endpoint should return HTTP `401`. For this test to succeed, create a user through the updated registration endpoint first; the existing sample user has no password hash.
+
+### Step 7 — Keep routes, controllers, and models separate
+
+Keep each responsibility in its own component:
+
+| File or folder | Responsibility |
+| --- | --- |
+| `routes/noteRoutes.js`, `routes/userRoutes.js`, `routes/authRoutes.js` | Map HTTP paths to controller functions |
+| `controllers/noteController.js`, `controllers/userController.js`, `controllers/authController.js` | Validate input and send HTTP responses |
+| `models/noteModels.js`, `models/userModels.js` | Run note and user database queries |
+| `middleware/` | Log requests and verify bearer tokens |
+| `server.js` | Configure Express, mount routes, and start the server |
+
+Note handlers should use the authenticated `req.userId`, not a user ID from the request body or query string. Include the ID in note lookups, updates, and deletes so one user cannot access another user's notes.
+
+## Run and verify
+
+Start the server after configuring `JWT_SECRET` in `.env`:
+
+```bash
+# Start the API after setting the signing secret.
+npm start
+```
+
+Use the registration, login, and protected-request examples above to verify the API. A successful registration returns `201` without exposing `passwordHash`; a successful login returns a token; a protected notes request without a valid token returns `401`.
+
+### Checklist
+
+- [ ] `models/database.js` owns the SQLite connection and migration runner.
+- [ ] Routes call controller functions; controllers call models for database operations.
+- [ ] Registration stores a password hash, not the original password.
+- [ ] Login returns a short-lived JWT only when credentials are valid.
+- [ ] Notes requests require a valid bearer token.
+- [ ] Note list, read, update, and delete operations are scoped to `req.userId`.
+- [ ] Error responses do not expose internal stack traces.
+
+## Common pitfalls
+
+- **`JWT_SECRET must be set` at startup:** create a `.env` file and set `JWT_SECRET`.
+- **Registration fails while hashing:** validate that name, email, and password are present before calling `bcrypt.hash`.
+- **Protected notes return `401`:** send the login token in `Authorization: Bearer <token>`.
+- **One user can see another user's notes:** use the verified `req.userId` in every note query.
+- **Passwords or password hashes appear in API responses:** select only public user fields such as `id`, `name`, and `email`.
+- **Database code remains in a route/controller:** move SQL into the related model module.
+
+## Known limitations
+
+> **This is a teaching server, not production-ready.**
+>
+> - User registration and basic user reads are available without a token.
+> - Access tokens expire after one hour, but there is no refresh or revocation mechanism.
+> - Email format and password-strength validation are outside this lesson's scope.
+
+## Key takeaways
+
+- Routes, controllers, models, and middleware each have a distinct responsibility.
+- Passwords should be hashed before they are stored; tokens should contain identity claims, not credentials.
+- Authentication verifies who made a request; owner-scoped queries decide which notes they can access.
+- Load and validate the JWT secret at startup, and never expose it or password hashes.
+
+## Further reading & resources
+
+- [Express middleware guide](https://expressjs.com/en/guide/using-middleware.html) — middleware order and `next()`.
+- [Express error-handling guide](https://expressjs.com/en/guide/error-handling.html) — not-found and error middleware.
+- [JSON Web Token introduction](https://jwt.io/introduction) — token structure and claims.
+- [jsonwebtoken package](https://www.npmjs.com/package/jsonwebtoken) — signing and verifying tokens in Node.js.
+- [bcryptjs package](https://www.npmjs.com/package/bcryptjs) — asynchronous password hashing and comparison.
+- [dotenv package](https://www.npmjs.com/package/dotenv) — loading local environment variables.

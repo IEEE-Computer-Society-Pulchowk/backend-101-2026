@@ -8,16 +8,16 @@ function orNull(value) {
 
 // This model contains only note-related database operations.
 // Controllers call these functions instead of writing SQL themselves.
+// Every operation scopes notes to their authenticated owner.
 const noteModel = {
   findAll(userId) {
-    if (userId !== undefined) {
-      return db.prepare("SELECT * FROM notes WHERE userId = ?").all(userId);
-    }
-    return db.prepare("SELECT * FROM notes").all();
+    return db.prepare("SELECT * FROM notes WHERE userId = ?").all(userId);
   },
 
-  findById(id) {
-    return db.prepare("SELECT * FROM notes WHERE id = ?").get(id);
+  findById(id, userId) {
+    return db
+      .prepare("SELECT * FROM notes WHERE id = ? AND userId = ?")
+      .get(id, userId);
   },
 
   create(userId, title, content) {
@@ -28,12 +28,14 @@ const noteModel = {
 
   update(id, userId, title, content) {
     return db
-      .prepare("UPDATE notes SET userId = COALESCE(?, userId), title = COALESCE(?, title), content = COALESCE(?, content) WHERE id = ?")
-      .run(orNull(userId), orNull(title), orNull(content), id);
+      .prepare("UPDATE notes SET title = COALESCE(?, title), content = COALESCE(?, content) WHERE id = ? AND userId = ?")
+      .run(orNull(title), orNull(content), id, userId);
   },
 
-  delete(id) {
-    return db.prepare("DELETE FROM notes WHERE id = ?").run(id);
+  delete(id, userId) {
+    return db
+      .prepare("DELETE FROM notes WHERE id = ? AND userId = ?")
+      .run(id, userId);
   },
 };
 
