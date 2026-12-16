@@ -245,7 +245,7 @@ In Node, we run SQL with `db.prepare(sql)` and then:
 node demo.js
 ```
 
-`demo.js` creates a fresh `test.db`, shows what happens when you query it before running migrations (and why the migration runner tracks `PRAGMA user_version`), then runs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` with `?` placeholders, `UNIQUE`, and `ON DELETE CASCADE`. Open `test.db` in SQLite Viewer afterwards to see the result.
+`demo.js` is interactive: it prints each SQL statement and pauses after every section — press **Enter** to move to the next one. It creates a fresh `test.db`, shows what happens when you query it before running migrations (and why the migration runner tracks `PRAGMA user_version`), then runs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` with `?` placeholders, `UNIQUE`, and `ON DELETE CASCADE`. Open `test.db` in SQLite Viewer afterwards to see the result.
 
 > `?` is a placeholder. We pass values separately to `.run()`, `.get()`, and `.all()`, which protects us from SQL injection. Never build SQL by concatenating user input — we will demo why in the SQL injection section below.
 
