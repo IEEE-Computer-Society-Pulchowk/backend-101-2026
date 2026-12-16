@@ -1,0 +1,220 @@
+# Day 4: Divide the Project into Components
+
+## Step 1: Move the database setup into `models/database.js`
+
+Create a new file named `models/database.js`.
+
+Move the database-related code from `server.js` into this file:
+
+- Import `path`
+- Import `node:sqlite`
+- Create the `app.db` database connection
+- Enable foreign key constraints
+- Store the migration SQL
+- Run pending migrations
+
+The section in `server.js` is currently marked with:
+
+```js
+// Move this database import and initialization block to models/database.js.
+```
+
+and ends with:
+
+```js
+// End section to move to models/database.js.
+```
+
+In `models/database.js`, export the database connection:
+
+```js
+module.exports = db;
+```
+
+After moving the code, import the database connection into `server.js`:
+
+```js
+const db = require("./models/database");
+```
+
+## Step 2: Create `models/noteModels.js`
+
+Create a new file named `models/noteModels.js`.
+
+Import the database connection at the top of the file:
+
+```js
+const db = require("./database");
+```
+
+Move all note-related SQL operations from `server.js` into functions in `noteModels.js`. Each function should contain one database operation.
+
+Create a model object that groups the note functions:
+
+```js
+const noteModels = {
+  findAll(userId) {
+  },
+
+  findById(id) {
+  },
+
+  create(userId, title, content) {
+  },
+
+  update(id, userId, title, content) {
+  },
+
+  delete(id) {
+  },
+};
+```
+
+Export the model at the end of the file:
+
+```js
+module.exports = noteModels;
+```
+
+### `findAll(userId)`
+
+Move the logic for `GET /notes` here.
+
+- If `userId` is provided, use:
+
+  ```js
+  db.prepare("SELECT * FROM notes WHERE userId = ?").all(userId)
+  ```
+
+- Otherwise, use:
+
+  ```js
+  db.prepare("SELECT * FROM notes").all()
+  ```
+
+### `findById(id)`
+
+Move the logic for `GET /notes/:id` here:
+
+```js
+db.prepare("SELECT * FROM notes WHERE id = ?").get(id)
+```
+
+### `create(userId, title, content)`
+
+Move the logic for `POST /notes` here:
+
+```js
+db
+  .prepare("INSERT INTO notes (userId, title, content) VALUES (?, ?, ?)")
+  .run(userId, title, content)
+```
+
+### `update(id, userId, title, content)`
+
+Move the logic for `PATCH /notes/:id` here:
+
+```js
+db
+  .prepare("UPDATE notes SET userId = COALESCE(?, userId), title = COALESCE(?, title), content = COALESCE(?, content) WHERE id = ?")
+  .run(userId, title, content, id)
+```
+
+The model should only interact with SQLite. Keep HTTP validation, status codes, and `res.json()` calls in `server.js` for now.
+
+### `delete(id)`
+
+Move the logic for `DELETE /notes/:id` here:
+
+```js
+db.prepare("DELETE FROM notes WHERE id = ?").run(id)
+```
+
+After creating `noteModels.js`, replace the note SQL in `server.js` with calls to the model:
+
+- `noteModels.findAll(userId)`
+- `noteModels.findById(id)`
+- `noteModels.create(userId, title, content)`
+- `noteModels.update(id, userId, title, content)`
+- `noteModels.delete(id)`
+
+## Step 3: Add a route and controller for `GET /notes`
+
+### Create the note route
+
+Create a new file named `routes/noteRoutes.js`.
+
+Import Express and create a router:
+
+```js
+const express = require("express");
+
+const router = express.Router();
+```
+
+Import the note controller:
+
+```js
+const noteController = require("../controllers/noteController");
+```
+
+Add a route for `GET /notes`:
+
+```js
+router.get("/", noteController.getAllNotes);
+```
+
+Export the router:
+
+```js
+module.exports = router;
+```
+
+### Create the note controller
+
+Create a new file named `controllers/noteController.js`.
+
+Import the note model:
+
+```js
+const noteModels = require("../models/noteModels");
+```
+
+Create a controller function for `GET /notes`:
+
+```js
+function getAllNotes(req, res) {
+  const userId =
+    req.query.userId !== undefined ? Number(req.query.userId) : undefined;
+  const notes = noteModels.findAll(userId);
+
+  res.json(notes);
+}
+```
+
+Export the controller function:
+
+```js
+module.exports = {
+  getAllNotes,
+};
+```
+
+### Use the route in `server.js`
+
+Remove the existing `app.get("/notes", ...)` route from `server.js`.
+
+Import and mount the note router:
+
+```js
+const noteRoutes = require("./routes/noteRoutes");
+
+app.use("/notes", noteRoutes);
+```
+
+The `GET /notes` request now moves through these components:
+
+1. `routes/noteRoutes.js` matches `GET /notes`
+2. `controllers/noteController.js` reads the `userId` query parameter
+3. `models/noteModels.js` retrieves the notes from SQLite
+4. The controller sends the result as JSON
