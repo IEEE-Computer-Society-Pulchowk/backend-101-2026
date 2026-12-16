@@ -239,6 +239,14 @@ In Node, we run SQL with `db.prepare(sql)` and then:
 - **A transaction** is all-or-nothing: either every statement inside `BEGIN` … `COMMIT` succeeds, or the whole change is rolled back; that is why migrations are wrapped in a transaction.
 - **The queries here are synchronous** because `DatabaseSync` is synchronous and simple for a workshop server; real databases like PostgreSQL are asynchronous, so `await` is coming in later days.
 
+**Run the companion demo:**
+
+```bash
+node demo.js
+```
+
+`demo.js` creates a fresh `test.db`, shows what happens when you query it before running migrations (and why the migration runner tracks `PRAGMA user_version`), then runs `SELECT`, `INSERT`, `UPDATE`, and `DELETE` with `?` placeholders, `UNIQUE`, and `ON DELETE CASCADE`. Open `test.db` in SQLite Viewer afterwards to see the result.
+
 > `?` is a placeholder. We pass values separately to `.run()`, `.get()`, and `.all()`, which protects us from SQL injection. Never build SQL by concatenating user input — we will demo why in the SQL injection section below.
 
 ---
