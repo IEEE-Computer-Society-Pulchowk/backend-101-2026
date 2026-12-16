@@ -1,4 +1,4 @@
-// Run with: node demo.js
+// Run with: npm run demo  (or: node demo.js)
 // A 10-minute interactive SQL refresher for Day 3 using Node's built-in node:sqlite.
 // Creates a fresh test.db every time so the demo is repeatable.
 
