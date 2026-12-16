@@ -21,6 +21,8 @@ const MIGRATIONS = [
    INSERT INTO notes (userId, title, content) VALUES
      (1, 'Learn Node.js', 'Understand the basics of Node.js'),
      (1, 'Learn Express', 'Build APIs using Express');`,
+    // Store password hashes without changing the original schema migration.
+    `ALTER TABLE users ADD COLUMN passwordHash TEXT;`,
 ];
 
 const version = db.prepare("PRAGMA user_version").get().user_version;
