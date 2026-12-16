@@ -1,10 +1,13 @@
 const express = require("express");
+const requestLogger = require("./middleware/requestLogger");
 const app = express();
 
 app.use(express.json());
 
 // Import the noteRoutes module and use it for routes starting with /notes
 const noteRoutes = require("./routes/noteRoutes");
+
+app.use("/notes", requestLogger);
 app.use("/notes", noteRoutes);
 
 

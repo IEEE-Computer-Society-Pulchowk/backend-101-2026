@@ -318,3 +318,60 @@ curl -X POST http://localhost:3000/notes \
   -H "Content-Type: application/json" \
   -d '{"userId":1,"title":"Study REST APIs","content":"Test GET and POST requests"}'
 ```
+
+## Step 4: Add basic middleware to the notes project
+
+Middleware is a function that runs while a request is moving through Express. It can inspect or change the request, send a response, or pass control to the next middleware or route by calling `next()`.
+
+In this step, create middleware that appends each request to a `requests.log` file in the project root.
+
+Create a `middleware` folder and add a file named `requestLogger.js`:
+
+```js
+const fs = require("node:fs");
+const path = require("node:path");
+
+const logFile = path.join(__dirname, "..", "requests.log");
+
+function requestLogger(req, res, next) {
+  const entry = `${new Date().toISOString()} ${req.method} ${req.path}\n`;
+
+  fs.appendFile(logFile, entry, (err) => {
+    if (err) {
+      return next(err);
+    }
+    next();
+  });
+}
+
+module.exports = requestLogger;
+```
+
+In `server.js`, import the middleware:
+
+```js
+const requestLogger = require("./middleware/requestLogger");
+```
+
+Use it before mounting the notes routes. Middleware runs in the order it is registered, so put it before `app.use("/notes", noteRoutes)`:
+
+```js
+app.use("/notes", requestLogger);
+app.use("/notes", noteRoutes);
+```
+
+The `"/notes"` prefix means this logger runs for requests to the notes API, such as `GET /notes` and `POST /notes`.
+
+Restart the server and send a request:
+
+```bash
+curl http://localhost:3000/notes
+```
+
+Open `requests.log` in the project root. It should contain a line similar to:
+
+```text
+2026-12-17T00:00:00.000Z GET /notes
+```
+
+Try a `POST` request as well and confirm that a `POST /notes` line is added. Each request is appended on a new line. If writing the log fails, the middleware passes the error to Express with `next(err)`; otherwise, it calls `next()` so the request can continue to the route.
