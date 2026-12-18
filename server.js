@@ -4,13 +4,14 @@ if (!process.env.JWT_SECRET) {
 }
 
 const express = require("express");
-const path = require("path");
+const cors = require("cors");
 const requestLogger = require("./middleware/requestLogger");
 const requireAuth = require("./middleware/requireAuth");
 const app = express();
 
+// The frontend runs on port 8000, so the browser needs CORS headers from this API.
+app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
 
 // Mount each resource's routes behind its authentication requirements.
 const noteRoutes = require("./routes/noteRoutes");

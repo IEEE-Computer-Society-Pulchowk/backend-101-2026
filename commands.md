@@ -25,27 +25,35 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 Put the generated value after `JWT_SECRET=` in `.env`. Keep `.env` local; do not commit or share the secret.
 
-## Start the server
+## Start the servers
 
-Start the development server and leave this terminal open:
+The frontend and API run as two separate servers, so use two terminals from the project root.
+
+In the first terminal, start the backend API on port 3000 and leave it open:
 
 ```powershell
 npm run dev
 ```
 
+In the second terminal, start the frontend on port 8000 and leave it open:
+
+```powershell
+npm run frontend
+```
+
 Open the app in a browser:
 
 ```text
-http://localhost:3000
+http://localhost:8000
 ```
 
 Register a new account, sign in, and try adding, editing, and deleting notes. Refresh while signed in to check session restoration, then sign out.
 
-Stop the server with `Ctrl+C`.
+Stop each server with `Ctrl+C` in its terminal. The backend must stay running while you use the frontend.
 
 ## Optional API walkthrough
 
-These PowerShell commands demonstrate the same flow without the browser. Run them in a **second** PowerShell terminal while the server is running.
+These PowerShell commands demonstrate the same flow without the browser. Run them in a **third** PowerShell terminal while the backend is running.
 
 Register a uniquely named test account:
 
@@ -110,6 +118,8 @@ The command should print `401`.
 ## Troubleshooting
 
 - **`JWT_SECRET must be set in the environment`:** check that `.env` exists in the project root and contains a non-empty `JWT_SECRET=...` line.
-- **Port 3000 is already in use:** stop the other server process or close its terminal, then rerun `npm run dev`.
+- **Port 3000 is already in use:** stop the other backend process or close its terminal, then rerun `npm run dev`.
+- **Port 8000 is already in use:** stop the other frontend process or close its terminal, then rerun `npm run frontend`.
+- **The browser reports a CORS or network error:** confirm the backend is running on port 3000 and that `app.use(cors())` is present in `server.js`.
 - **Sign-in fails for the seed account:** the sample user does not have a password hash. Register a new account through the app first.
-- **The browser shows an old version:** confirm the server is running, then hard-refresh the page.
+- **The browser shows an old version:** confirm both servers are running, then hard-refresh the page.

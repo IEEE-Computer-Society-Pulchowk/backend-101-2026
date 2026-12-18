@@ -15,7 +15,7 @@ By the end of Day 5, you should be able to:
 
 ## What we are building
 
-The existing page in `public/index.html` contains the forms and note-list container. The API already provides:
+The existing page in `public/index.html` contains the forms and note-list container. The frontend runs on `http://localhost:8000` and the API runs on `http://localhost:3000`, so the API enables CORS to let the browser call it. The API already provides:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -27,6 +27,28 @@ The existing page in `public/index.html` contains the forms and note-list contai
 | `DELETE` | `/notes/:id` | Delete one of the signed-in user's notes |
 
 The browser sends the JWT in the `Authorization: Bearer <token>` header for protected note requests. The server determines the note owner from that verified token; the browser must not send a `userId`.
+
+## Running both servers
+
+Use two terminals from the project root.
+
+**Terminal 1 — backend API on port 3000:**
+
+```bash
+npm run dev
+```
+
+**Terminal 2 — frontend on port 8000:**
+
+```bash
+npm run frontend
+```
+
+Open `http://localhost:8000` in the browser. The backend must be running on port 3000; the frontend alone cannot register, sign in, or load notes.
+
+### Why CORS is needed
+
+Browsers enforce the same-origin policy: a page served from `http://localhost:8000` cannot read responses from `http://localhost:3000` unless the API sends CORS headers. The `cors` middleware in `server.js` adds those headers and answers the browser's preflight `OPTIONS` request. Without it, the browser blocks the request even though the API is running.
 
 ## Copy-ready frontend
 
@@ -52,6 +74,8 @@ const saveNoteButton = document.querySelector("#save-note");
 const cancelEditButton = document.querySelector("#cancel-edit");
 const statusMessage = document.querySelector("#status");
 const notesList = document.querySelector("#notes-list");
+
+const API_BASE = "http://localhost:3000";
 
 let authMode = "login";
 
@@ -87,7 +111,7 @@ async function apiRequest(url, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(`${API_BASE}${url}`, { ...options, headers });
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json")
     ? await response.json()
@@ -303,7 +327,7 @@ restoreSession();
 ## Walkthrough and checkpoints
 
 1. **Authentication controls:** switch between the sign-in and registration tabs. Notice that registration makes the name field required.
-2. **Reusable API helper:** inspect how `Headers` preserves headers supplied by the caller and how the bearer token is attached.
+2. **Reusable API helper:** inspect how `API_BASE` targets the API on port 3000, how `Headers` preserves headers supplied by the caller, and how the bearer token is attached.
 3. **Register and sign in:** register a new account, then sign in. The login response contains a token, which is saved for subsequent requests.
 4. **Load notes:** ask what the server uses to decide which notes belong to this user. The answer is the verified JWT, not a `userId` supplied by the browser.
 5. **Render safely:** note titles and content use `textContent`, so entered text is displayed as text rather than interpreted as HTML.
@@ -314,4 +338,4 @@ restoreSession();
 
 This workshop stores a short-lived JWT in `localStorage` to make the browser/API flow easy to see. That is a teaching simplification, not a production security recommendation: JavaScript can read local storage, so an XSS bug can expose the token. Production applications commonly use appropriately configured `HttpOnly`, `Secure`, and `SameSite` cookies and add the corresponding CSRF protections.
 
-The API is already started from the project root using the steps in [commands.md](./commands.md).
+Start both servers using the steps in [commands.md](./commands.md), then open `http://localhost:8000`.
