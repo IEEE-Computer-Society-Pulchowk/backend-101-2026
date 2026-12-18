@@ -4,11 +4,13 @@ if (!process.env.JWT_SECRET) {
 }
 
 const express = require("express");
+const path = require("path");
 const requestLogger = require("./middleware/requestLogger");
 const requireAuth = require("./middleware/requireAuth");
 const app = express();
 
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
 // Mount each resource's routes behind its authentication requirements.
 const noteRoutes = require("./routes/noteRoutes");

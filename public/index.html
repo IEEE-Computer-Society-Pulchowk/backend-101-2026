@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Notes</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section id="auth-view" class="card auth-card">
+        <p class="eyebrow">Backend 101</p>
+        <h1>My Notes</h1>
+        <p class="muted" id="auth-message">Sign in to manage your notes.</p>
+
+        <div class="tabs" aria-label="Authentication options">
+          <button class="tab active" type="button" data-mode="login">Sign in</button>
+          <button class="tab" type="button" data-mode="register">Register</button>
+        </div>
+
+        <form id="auth-form">
+          <label id="name-field" class="hidden">
+            Name
+            <input id="name" name="name" type="text" autocomplete="name" />
+          </label>
+          <label>
+            Email
+            <input id="email" name="email" type="email" autocomplete="email" required />
+          </label>
+          <label>
+            Password
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <button class="primary" id="auth-submit" type="submit">Sign in</button>
+        </form>
+      </section>
+
+      <section id="notes-view" class="hidden">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">My workspace</p>
+            <h1>Notes</h1>
+          </div>
+          <button id="logout" class="secondary" type="button">Sign out</button>
+        </header>
+
+        <form id="note-form" class="card note-form">
+          <input id="note-id" type="hidden" />
+          <label>
+            Title
+            <input id="title" type="text" placeholder="What is this note about?" required />
+          </label>
+          <label>
+            Content
+            <textarea
+              id="content"
+              rows="4"
+              placeholder="Write the note here..."
+            ></textarea>
+          </label>
+          <div class="form-actions">
+            <button class="primary" id="save-note" type="submit">Add note</button>
+            <button id="cancel-edit" class="secondary hidden" type="button">Cancel</button>
+          </div>
+        </form>
+
+        <p id="status" class="status" role="status"></p>
+        <div id="notes-list" class="notes-list"></div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
